@@ -6,19 +6,23 @@ import { logger } from './logger';
 import { APP_NAME, APP_TITLE } from '../common/constants';
 
 export class AutostartManager {
+  private getLinuxExecutablePath(): string {
+    return process.env.APPIMAGE || process.execPath;
+  }
+
   private getLinuxAutostartPath(): string {
     const homeDir = os.homedir();
     return path.join(homeDir, '.config', 'autostart', `${APP_NAME}.desktop`);
   }
 
   private getLinuxDesktopEntryContent(): string {
-    const execPath = process.execPath;
+    const execPath = this.getLinuxExecutablePath();
     return `[Desktop Entry]
 Type=Application
 Version=1.0
 Name=${APP_TITLE}
 Comment=Unattended Digital Signage Runner
-Exec=${execPath} --autostart
+Exec="${execPath}" --autostart
 Terminal=false
 StartupNotify=false
 Categories=Utility;Kiosk;
@@ -95,7 +99,7 @@ X-GNOME-Autostart-enabled=true
    * Generates systemd user service definition for Linux kiosk setups.
    */
   public getSystemdServiceDefinition(): string {
-    const execPath = process.execPath;
+    const execPath = this.getLinuxExecutablePath();
     return `[Unit]
 Description=${APP_TITLE} Kiosk Runner
 After=graphical.target network-online.target
@@ -105,7 +109,7 @@ Wants=network-online.target
 Type=simple
 Environment=DISPLAY=:0
 Environment=XAUTHORITY=%h/.Xauthority
-ExecStart=${execPath} --kiosk
+ExecStart="${execPath}" --kiosk
 Restart=always
 RestartSec=5s
 KillMode=process

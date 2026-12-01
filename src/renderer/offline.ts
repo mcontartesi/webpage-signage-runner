@@ -1,22 +1,20 @@
-import type { SignageAPI } from '../preload/index';
+import type { KioskOfflineAPI } from '../preload/kiosk';
 
-declare global {
-  interface Window {
-    signageAPI: SignageAPI;
-  }
+function getOfflineApi(): KioskOfflineAPI | undefined {
+  return (window as unknown as { signageAPI?: KioskOfflineAPI }).signageAPI;
 }
 
 class OfflineController {
   private displayId: number = 1;
   private targetUrl: string = 'https://example.com';
   private errorCode: string = 'ERR_UNKNOWN';
-  private errorDesc: string = 'Connection failed';
   private retrySeconds: number = 10;
   private attemptCount: number = 1;
 
   private remainingMs: number = 10000;
   private totalMs: number = 10000;
-  private timerInterval: any = null;
+  private timerInterval: ReturnType<typeof setInterval> | null = null;
+  private safetyFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
   // DOM Elements
   private targetUrlText = document.getElementById('target-url-text') as HTMLSpanElement;
@@ -44,7 +42,6 @@ class OfflineController {
     this.displayId = parseInt(params.get('displayId') || '1', 10);
     this.targetUrl = params.get('targetUrl') || 'https://example.com';
     this.errorCode = params.get('errorCode') || 'ERR_CONNECTION_FAILED';
-    this.errorDesc = params.get('errorDesc') || 'Host unreachable';
     this.retrySeconds = Math.max(3, parseInt(params.get('retrySeconds') || '10', 10));
     this.attemptCount = parseInt(params.get('attempt') || '1', 10);
 
@@ -96,8 +93,22 @@ class OfflineController {
       this.remainingMs -= stepMs;
 
       if (this.remainingMs <= 0) {
-        clearInterval(this.timerInterval);
-        this.triggerRetry();
+        if (this.timerInterval) {
+          clearInterval(this.timerInterval);
+          this.timerInterval = null;
+        }
+        this.countdownText.textContent = '0';
+        this.countdownSub.textContent = '0';
+        this.btnRetryNow.textContent = 'Connecting...';
+        this.btnRetryNow.disabled = true;
+
+        // Main-process Watchdog owns the scheduled retry; trigger a safety fallback only if it has not navigated within 2s
+        if (!this.safetyFallbackTimer) {
+          this.safetyFallbackTimer = setTimeout(() => {
+            this.safetyFallbackTimer = null;
+            this.triggerRetry();
+          }, 2000);
+        }
         return;
       }
 
@@ -119,12 +130,17 @@ class OfflineController {
       clearInterval(this.timerInterval);
       this.timerInterval = null;
     }
+    if (this.safetyFallbackTimer) {
+      clearTimeout(this.safetyFallbackTimer);
+      this.safetyFallbackTimer = null;
+    }
 
     this.btnRetryNow.textContent = 'Connecting...';
     this.btnRetryNow.disabled = true;
 
-    if (window.signageAPI && typeof window.signageAPI.retryDisplay === 'function') {
-      window.signageAPI.retryDisplay(this.displayId);
+    const offlineApi = getOfflineApi();
+    if (offlineApi && typeof offlineApi.retryDisplay === 'function') {
+      void offlineApi.retryDisplay(this.displayId);
     } else {
       // Validate URL scheme to prevent javascript: or unsafe URI execution
       try {

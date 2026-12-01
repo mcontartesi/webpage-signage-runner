@@ -4,13 +4,13 @@
 
 **企业级、无人值守多显示器数字标牌（Digital Signage）与大屏展示信息亭编排器（支持 Windows 和 Linux）。**
 
-[![Release: v1.1.2](https://img.shields.io/badge/Release-v1.1.2-0ea5e9?logo=github&logoColor=white)](https://github.com/mcontartesi/webpage-signage-runner/releases)
+[![Release: v1.2.0](https://img.shields.io/badge/Release-v1.2.0-0ea5e9?logo=github&logoColor=white)](https://github.com/mcontartesi/webpage-signage-runner/releases)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-38bdf8?logo=googlechrome&logoColor=white)](https://mcontartesi.github.io/webpage-signage-runner/)
 [![Wiki Documentation](https://img.shields.io/badge/Wiki%E6%96%87%E6%A1%A3-GitHub%20Wiki-blueviolet?logo=gitbook&logoColor=white)](https://github.com/mcontartesi/webpage-signage-runner/wiki)
 [![Downloads](https://img.shields.io/badge/Downloads-Windows%20%7C%20Linux-10b981?logo=windows&logoColor=white)](https://github.com/mcontartesi/webpage-signage-runner/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Electron](https://img.shields.io/badge/Electron-44.0-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
+[![Electron](https://img.shields.io/badge/Electron-45.5-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-lightgrey)](DEPLOYMENT.md)
 [![Created By Maximiliano Contartesi](https://img.shields.io/badge/Author-Maximiliano%20Contartesi-0ea5e9?logo=github&logoColor=white)](https://github.com/mcontartesi)
 
@@ -58,17 +58,17 @@
 
 | 软件包类型 | 文件名称 | 说明 | 下载链接 |
 |---|---|---|---|
-| **标准安装包** | `Webpage-Signage-Runner-Setup-1.1.2-x64.exe` | 包含桌面快捷方式、开始菜单及开机自启配置的 Windows 安装向导 | [⬇️ 下载 Windows 安装包](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/Webpage-Signage-Runner-Setup-1.1.2-x64.exe) |
-| **便携绿色版** | `Webpage-Signage-Runner-Portable-1.1.2-x64.exe` | 单文件免安装绿色版，支持直接放入 U 盘或任意目录运行 | [⬇️ 下载 Windows 便携版](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/Webpage-Signage-Runner-Portable-1.1.2-x64.exe) |
+| **标准安装包** | `Webpage-Signage-Runner-Setup-1.2.0-x64.exe` | 包含桌面快捷方式、开始菜单及开机自启配置的 Windows 安装向导 | [⬇️ 下载 Windows 安装包](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/Webpage-Signage-Runner-Setup-1.2.0-x64.exe) |
+| **便携绿色版** | `Webpage-Signage-Runner-Portable-1.2.0-x64.exe` | 单文件免安装绿色版，支持直接放入 U 盘或任意目录运行 | [⬇️ 下载 Windows 便携版](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/Webpage-Signage-Runner-Portable-1.2.0-x64.exe) |
 
 ### 🐧 Linux 客户端（支持 Ubuntu, Debian, Fedora, RHEL, Arch, Raspberry Pi OS x64）
 
 | 格式类型 | 文件名称 | 说明 | 下载链接 |
 |---|---|---|---|
-| **AppImage** | `webpage-signage-runner-1.1.2-x64.AppImage` | 通用独立可执行格式（适用于各大主流 Linux 发行版） | [⬇️ 下载 AppImage](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.1.2-x64.AppImage) |
-| **Debian / Ubuntu** | `webpage-signage-runner-1.1.2-x64.deb` | 适用于 Ubuntu、Debian、Linux Mint 等系统的原生 `.deb` 安装包 | [⬇️ 下载 .deb](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.1.2-x64.deb) |
-| **Fedora / RHEL** | `webpage-signage-runner-1.1.2-x64.rpm` | 适用于 Fedora、CentOS、RHEL、Rocky Linux 的原生 `.rpm` 安装包 | [⬇️ 下载 .rpm](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.1.2-x64.rpm) |
-| **压缩归档** | `webpage-signage-runner-1.1.2-x64.tar.gz` | 便携二进制 Tar 压缩包，方便自动化脚本部署 | [⬇️ 下载 .tar.gz](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.1.2-x64.tar.gz) |
+| **AppImage** | `webpage-signage-runner-1.2.0-x64.AppImage` | 通用独立可执行格式（适用于各大主流 Linux 发行版） | [⬇️ 下载 AppImage](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.2.0-x64.AppImage) |
+| **Debian / Ubuntu** | `webpage-signage-runner-1.2.0-x64.deb` | 适用于 Ubuntu、Debian、Linux Mint 等系统的原生 `.deb` 安装包 | [⬇️ 下载 .deb](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.2.0-x64.deb) |
+| **Fedora / RHEL** | `webpage-signage-runner-1.2.0-x64.rpm` | 适用于 Fedora、CentOS、RHEL、Rocky Linux 的原生 `.rpm` 安装包 | [⬇️ 下载 .rpm](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.2.0-x64.rpm) |
+| **压缩归档** | `webpage-signage-runner-1.2.0-x64.tar.gz` | 便携二进制 Tar 压缩包，方便自动化脚本部署 | [⬇️ 下载 .tar.gz](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.2.0-x64.tar.gz) |
 
 👉 **[前往 GitHub Releases 查看所有历史版本与更新日志](https://github.com/mcontartesi/webpage-signage-runner/releases)**
 
@@ -214,7 +214,7 @@ Webpage Signage Runner 内置 HTTP REST 远程控制服务（默认端口 `9191`
 
 ```json
 {
-  "version": "1.0.0",
+  "version": "1.2.0",
   "defaultUrl": "https://www.youtube.com",
   "hideCursorGlobal": true,
   "defaultReloadIntervalMinutes": 60,
@@ -224,7 +224,7 @@ Webpage Signage Runner 内置 HTTP REST 远程控制服务（默认端口 `9191`
   "api": {
     "enabled": true,
     "port": 9191,
-    "host": "0.0.0.0",
+    "host": "127.0.0.1",
     "authToken": "signage-secret-token-12345",
     "cors": true
   },
@@ -275,7 +275,7 @@ Webpage Signage Runner 内置 HTTP REST 远程控制服务（默认端口 `9191`
 ## 🛠️ 开发者指南与构建说明
 
 ### 前置环境
-- [Node.js](https://nodejs.org/) v20.x 或 v22.x LTS
+- [Node.js](https://nodejs.org/) v22.12+ 或 v24.x LTS
 - npm v10+
 
 ### 1. 克隆代码仓库

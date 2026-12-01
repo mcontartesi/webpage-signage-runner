@@ -1,0 +1,258 @@
+{
+  "$id": "https://raw.githubusercontent.com/mcontartesi/webpage-signage-runner/main/schema.json",
+  "title": "Webpage Signage Runner Configuration",
+  "description": "Configuration schema for Webpage Signage Runner (config.json)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "default": "1.2.0",
+      "type": "string"
+    },
+    "defaultUrl": {
+      "default": "https://www.youtube.com",
+      "type": "string",
+      "format": "uri"
+    },
+    "hideCursorGlobal": {
+      "default": true,
+      "type": "boolean"
+    },
+    "defaultReloadIntervalMinutes": {
+      "default": 60,
+      "type": "number",
+      "minimum": 0
+    },
+    "defaultRetryIntervalSeconds": {
+      "default": 10,
+      "type": "number",
+      "minimum": 3,
+      "maximum": 300
+    },
+    "autoStartOnBoot": {
+      "default": true,
+      "type": "boolean"
+    },
+    "emergencyShortcut": {
+      "default": "CommandOrControl+Shift+C",
+      "type": "string"
+    },
+    "api": {
+      "default": {
+        "enabled": true,
+        "port": 9191,
+        "host": "127.0.0.1",
+        "cors": true
+      },
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "port": {
+          "default": 9191,
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535
+        },
+        "host": {
+          "default": "127.0.0.1",
+          "type": "string",
+          "minLength": 1
+        },
+        "authToken": {
+          "type": "string"
+        },
+        "cors": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled",
+        "port",
+        "host",
+        "cors"
+      ],
+      "additionalProperties": false
+    },
+    "watchdog": {
+      "default": {
+        "maxRetries": 10,
+        "unresponsiveTimeoutSeconds": 15,
+        "clearCacheOnReload": true,
+        "autoRecoverCrashes": true
+      },
+      "type": "object",
+      "properties": {
+        "maxRetries": {
+          "default": 10,
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "unresponsiveTimeoutSeconds": {
+          "default": 15,
+          "type": "number",
+          "minimum": 5,
+          "maximum": 120
+        },
+        "clearCacheOnReload": {
+          "default": true,
+          "type": "boolean"
+        },
+        "autoRecoverCrashes": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "maxRetries",
+        "unresponsiveTimeoutSeconds",
+        "clearCacheOnReload",
+        "autoRecoverCrashes"
+      ],
+      "additionalProperties": false
+    },
+    "displays": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "url": {
+            "default": "https://www.youtube.com",
+            "type": "string",
+            "format": "uri"
+          },
+          "httpMethod": {
+            "default": "GET",
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT"
+            ]
+          },
+          "headers": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[^\\r\\n]*$"
+            }
+          },
+          "requestBody": {
+            "type": "string"
+          },
+          "fallbackUrl": {
+            "type": "string"
+          },
+          "reloadIntervalMinutes": {
+            "default": 60,
+            "type": "number",
+            "minimum": 0
+          },
+          "retryIntervalSeconds": {
+            "default": 10,
+            "type": "number",
+            "minimum": 3,
+            "maximum": 300
+          },
+          "hideCursor": {
+            "default": true,
+            "type": "boolean"
+          },
+          "zoomFactor": {
+            "default": 1,
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 5
+          },
+          "userAgent": {
+            "type": "string"
+          },
+          "partition": {
+            "type": "string"
+          },
+          "displayIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "bounds": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "width": {
+                "type": "number"
+              },
+              "height": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false
+          },
+          "enabled": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "httpMethod",
+          "reloadIntervalMinutes",
+          "retryIntervalSeconds",
+          "hideCursor",
+          "zoomFactor",
+          "enabled"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "version",
+    "defaultUrl",
+    "hideCursorGlobal",
+    "defaultReloadIntervalMinutes",
+    "defaultRetryIntervalSeconds",
+    "autoStartOnBoot",
+    "emergencyShortcut",
+    "api",
+    "watchdog",
+    "displays"
+  ],
+  "additionalProperties": false
+}

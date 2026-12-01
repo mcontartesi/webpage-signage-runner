@@ -9,8 +9,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
   test:
@@ -18,12 +17,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
+          cache: 'npm'
 
       - name: Install Dependencies
         run: npm ci
@@ -34,9 +34,16 @@ jobs:
       - name: Run Unit Tests
         run: npm test
 
+      - name: Build Bundle
+        run: npm run build
+        env:
+          NODE_ENV: production
+
   build:
     name: Package Applications (${{ matrix.os }})
     needs: test
+    permissions:
+      contents: read
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -44,35 +51,43 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
+          cache: 'npm'
 
       - name: Install Dependencies
         run: npm ci
 
+      - name: Install Linux RPM Build Tools
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
       - name: Compile TypeScript & Assets
         run: npm run build
+        env:
+          NODE_ENV: production
 
       - name: Package Windows Installers (.exe & Portable)
         if: matrix.os == 'windows-latest'
-        run: npm run dist:win
+        run: npx electron-builder --win --publish never
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_ENV: production
 
-      - name: Package Linux Installers (AppImage, Deb, RPM)
+      - name: Package Linux Installers (AppImage, Deb, RPM, Tar.gz)
         if: matrix.os == 'ubuntu-latest'
-        run: npm run dist:linux
+        run: npx electron-builder --linux --publish never
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_ENV: production
 
       - name: Upload Build Artifacts to Workflow
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.os }}
+          if-no-files-found: error
           path: |
             release/*.exe
             release/*.AppImage
@@ -82,18 +97,24 @@ jobs:
             release/*.blockmap
             release/latest*.yml
 
-      - name: Publish GitHub Release on Tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download All Build Artifacts
+        uses: actions/download-artifact@v8
         with:
-          files: |
-            release/*.exe
-            release/*.AppImage
-            release/*.deb
-            release/*.rpm
-            release/*.tar.gz
-            release/*.blockmap
-            release/latest*.yml
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Publish GitHub Release on Tag
+        uses: softprops/action-gh-release@v3
+        with:
+          files: release-artifacts/*
           generate_release_notes: true
           draft: false
           prerelease: false

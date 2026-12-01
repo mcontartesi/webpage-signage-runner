@@ -27,13 +27,13 @@
 无需安装 Node.js，亦无需编译任何源码，直接下载即用型独立运行包：
 
 ### 🪟 Windows (10 / 11 / Server)
-- **标准安装包：** `Webpage-Signage-Runner-Setup-1.1.2-x64.exe`
-- **便携绿色版：** `Webpage-Signage-Runner-Portable-1.1.2-x64.exe`
+- **标准安装包：** `Webpage-Signage-Runner-Setup-1.2.0-x64.exe`
+- **便携绿色版：** `Webpage-Signage-Runner-Portable-1.2.0-x64.exe`
 
 ### 🐧 Linux (Ubuntu, Debian, Fedora, Arch, Raspberry Pi OS)
-- **AppImage 通用包：** `webpage-signage-runner-1.1.2-x64.AppImage`
-- **Debian / Ubuntu 安装包：** `webpage-signage-runner-1.1.2-x64.deb`
-- **Fedora / RHEL 安装包：** `webpage-signage-runner-1.1.2-x64.rpm`
+- **AppImage 通用包：** `webpage-signage-runner-1.2.0-x64.AppImage`
+- **Debian / Ubuntu 安装包：** `webpage-signage-runner-1.2.0-x64.deb`
+- **Fedora / RHEL 安装包：** `webpage-signage-runner-1.2.0-x64.rpm`
 
 👉 **[前往 GitHub Releases 查看所有历史版本](https://github.com/mcontartesi/webpage-signage-runner/releases)**
 

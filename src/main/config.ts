@@ -6,26 +6,35 @@ import { DEFAULT_CONFIG } from '../common/constants';
 import { logger } from './logger';
 
 export class ConfigManager {
-  private configPath: string;
+  private customPath?: string;
+  private resolvedConfigPath: string | null = null;
   private currentConfig: SignageConfig | null = null;
 
   constructor(customPath?: string) {
-    this.configPath = this.resolveConfigPath(customPath);
+    this.customPath = customPath;
   }
 
-  private resolveConfigPath(customPath?: string): string {
-    if (customPath) {
-      return customPath;
+  private resolveConfigPath(): string {
+    if (this.customPath) {
+      return this.customPath;
+    }
+    if (this.resolvedConfigPath) {
+      return this.resolvedConfigPath;
     }
 
     let defaultPath: string;
     try {
-      defaultPath = path.join(app.getPath('userData'), 'config.json');
+      if (app && typeof app.getPath === 'function') {
+        defaultPath = path.join(app.getPath('userData'), 'config.json');
+      } else {
+        defaultPath = path.join(process.cwd(), 'config.json');
+      }
     } catch {
       defaultPath = path.join(process.cwd(), 'config.json');
     }
 
     if (fs.existsSync(defaultPath)) {
+      this.resolvedConfigPath = defaultPath;
       return defaultPath;
     }
 
@@ -50,22 +59,25 @@ export class ConfigManager {
             fs.mkdirSync(dir, { recursive: true });
           }
           fs.copyFileSync(candidate, defaultPath);
+          this.resolvedConfigPath = defaultPath;
           return defaultPath;
         } catch {
+          this.resolvedConfigPath = candidate;
           return candidate;
         }
       }
     }
 
+    this.resolvedConfigPath = defaultPath;
     return defaultPath;
   }
 
   public getConfigPath(): string {
-    return this.configPath;
+    return this.resolveConfigPath();
   }
 
   public hasConfigFile(): boolean {
-    return fs.existsSync(this.configPath);
+    return fs.existsSync(this.resolveConfigPath());
   }
 
   /**
@@ -73,13 +85,14 @@ export class ConfigManager {
    * Returns parsed SignageConfig if valid, or null if file is absent or corrupted.
    */
   public load(): SignageConfig | null {
-    if (!fs.existsSync(this.configPath)) {
-      logger.info('Config', `No existing configuration found at ${this.configPath}`);
+    const configPath = this.resolveConfigPath();
+    if (!fs.existsSync(configPath)) {
+      logger.info('Config', `No existing configuration found at ${configPath}`);
       return null;
     }
 
     try {
-      const raw = fs.readFileSync(this.configPath, 'utf8');
+      const raw = fs.readFileSync(configPath, 'utf8');
       const parsedJson = JSON.parse(raw);
       const validationResult = SignageConfigSchema.safeParse(parsedJson);
 
@@ -106,55 +119,72 @@ export class ConfigManager {
       if (loaded) {
         this.currentConfig = loaded;
       } else {
-        this.currentConfig = { ...DEFAULT_CONFIG };
+        this.currentConfig = structuredClone(DEFAULT_CONFIG);
       }
     }
     return this.currentConfig;
   }
 
   /**
-   * Saves configuration to disk atomically with validation.
+   * Saves configuration to disk atomically with validation and deep-merge for nested settings.
    */
-  public save(config: Partial<SignageConfig>): SignageConfig {
+  public save(
+    config: Partial<Omit<SignageConfig, 'api' | 'watchdog'>> & {
+      api?: Partial<SignageConfig['api']>;
+      watchdog?: Partial<SignageConfig['watchdog']>;
+    }
+  ): SignageConfig {
+    const base = this.currentConfig
+      ? structuredClone(this.currentConfig)
+      : (this.load() ?? structuredClone(DEFAULT_CONFIG));
+
     const merged = {
-      ...DEFAULT_CONFIG,
-      ...this.currentConfig,
+      ...base,
       ...config,
+      api: {
+        ...base.api,
+        ...(config.api || {}),
+      },
+      watchdog: {
+        ...base.watchdog,
+        ...(config.watchdog || {}),
+      },
     };
 
     const validated = SignageConfigSchema.parse(merged);
+    const configPath = this.resolveConfigPath();
 
-    const dir = path.dirname(this.configPath);
+    const dir = path.dirname(configPath);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
 
     // Atomic write via temporary file
-    const tempPath = `${this.configPath}.${Date.now()}.tmp`;
+    const tempPath = `${configPath}.${Date.now()}.tmp`;
     const jsonStr = JSON.stringify(validated, null, 2);
 
     try {
       fs.writeFileSync(tempPath, jsonStr, 'utf8');
 
       // Create backup if existing config exists
-      if (fs.existsSync(this.configPath)) {
+      if (fs.existsSync(configPath)) {
         try {
-          fs.copyFileSync(this.configPath, `${this.configPath}.bak`);
+          fs.copyFileSync(configPath, `${configPath}.bak`);
         } catch {}
       }
 
       // Rename tmp to actual config with fallback for Windows file locks
       try {
-        fs.renameSync(tempPath, this.configPath);
+        fs.renameSync(tempPath, configPath);
       } catch {
-        fs.copyFileSync(tempPath, this.configPath);
+        fs.copyFileSync(tempPath, configPath);
         try {
           fs.unlinkSync(tempPath);
         } catch {}
       }
 
       this.currentConfig = validated;
-      logger.info('Config', `Configuration successfully saved to ${this.configPath}`);
+      logger.info('Config', `Configuration successfully saved to ${configPath}`);
       return this.currentConfig;
     } catch (err) {
       if (fs.existsSync(tempPath)) {
@@ -208,11 +238,7 @@ export class ConfigManager {
     }
 
     if (found) {
-      // In-memory update of runtime display ID if it changed across reboots
-      if (String(found.id) !== strId) {
-        found.id = displayId;
-      }
-      return found;
+      return String(found.id) !== strId ? { ...found, id: displayId } : { ...found };
     }
 
     // Fallback default config for display
@@ -275,9 +301,10 @@ export class ConfigManager {
    * Removes configuration file (factory reset).
    */
   public reset(): void {
-    if (fs.existsSync(this.configPath)) {
+    const configPath = this.resolveConfigPath();
+    if (fs.existsSync(configPath)) {
       try {
-        fs.unlinkSync(this.configPath);
+        fs.unlinkSync(configPath);
         this.currentConfig = null;
         logger.info('Config', 'Configuration reset: file removed.');
       } catch (err) {

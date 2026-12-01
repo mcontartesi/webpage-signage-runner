@@ -1,9 +1,10 @@
+import pkg from '../../package.json';
 import { SignageConfig } from './types';
 
 export const APP_NAME = 'webpage-signage-runner';
 export const APP_TITLE = 'Webpage Signage Runner';
 export const APP_AUTHOR = 'Maximiliano Contartesi';
-export const APP_VERSION = '1.1.2';
+export const APP_VERSION: string = pkg.version;
 
 export const AUTHOR_CREDITS = {
   name: 'Maximiliano Contartesi',
@@ -18,7 +19,7 @@ export const AUTHOR_CREDITS = {
 };
 
 export const DEFAULT_PORT = 9191;
-export const DEFAULT_HOST = '0.0.0.0';
+export const DEFAULT_HOST = '127.0.0.1';
 export const DEFAULT_RETRY_INTERVAL_SECONDS = 10;
 export const DEFAULT_RELOAD_INTERVAL_MINUTES = 60;
 export const DEFAULT_UNRESPONSIVE_TIMEOUT_SECONDS = 15;

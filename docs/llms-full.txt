@@ -30,7 +30,7 @@ Exposes a secure, context-isolated IPC interface (`window.signageAPI`) using `co
 ## 3. Configuration Reference (`config.json`)
 ```json
 {
-  "version": "1.1.2",
+  "version": "1.2.0",
   "defaultUrl": "https://www.youtube.com",
   "hideCursorGlobal": true,
   "defaultReloadIntervalMinutes": 60,

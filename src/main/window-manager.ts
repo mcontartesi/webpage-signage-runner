@@ -1,13 +1,22 @@
-import { app, screen, BrowserWindow, Display } from 'electron';
+import { app, screen, BrowserWindow, Display, WebContents, shell } from 'electron';
 import * as path from 'path';
-import { SignageConfig, RuntimeDisplayInfo, DisplayConfig, SystemStatusResponse } from '../common/types';
+import { pathToFileURL } from 'url';
+import { SignageConfig, RuntimeDisplayInfo, SystemStatusResponse } from '../common/types';
 import { logger } from './logger';
 import { configManager } from './config';
 import { WatchdogService, watchdogService } from './watchdog';
 
+interface DisplayStylingState {
+  hideCursor: boolean;
+  zoomFactor: number;
+  cursorCssKey?: string;
+}
+
 export class WindowManager {
   private kioskWindows: Map<number, BrowserWindow> = new Map();
+  private displayStyling: Map<number, DisplayStylingState> = new Map();
   private identifyWindows: Map<number, BrowserWindow> = new Map();
+  private identifyTimers: NodeJS.Timeout[] = [];
   private setupWindow: BrowserWindow | null = null;
   private isKioskActive: boolean = false;
 
@@ -16,6 +25,60 @@ export class WindowManager {
     watchdogService.setCrashRecoveryHandler((displayId) => {
       this.recoverDisplayWindow(displayId);
     });
+  }
+
+  public getSetupHtmlUrl(): string {
+    return pathToFileURL(path.join(__dirname, '..', 'renderer', 'setup.html')).href;
+  }
+
+  public getOfflineHtmlUrl(): string {
+    return pathToFileURL(path.join(__dirname, '..', 'renderer', 'offline.html')).href;
+  }
+
+  public static matchesFileUrlPrefix(url: string, prefix: string): boolean {
+    if (!url || !prefix) return false;
+    if (process.platform === 'win32') {
+      return url.toLowerCase().startsWith(prefix.toLowerCase());
+    }
+    return url.startsWith(prefix);
+  }
+
+  public isSetupWebContents(contents: WebContents): boolean {
+    return Boolean(this.setupWindow && !this.setupWindow.isDestroyed() && this.setupWindow.webContents.id === contents.id);
+  }
+
+  public getDisplayIdForWebContents(contents: WebContents): number | undefined {
+    for (const [displayId, win] of this.kioskWindows) {
+      if (!win.isDestroyed() && win.webContents.id === contents.id) {
+        return displayId;
+      }
+    }
+    return undefined;
+  }
+
+  private async applyDisplayStyling(displayId: number, win: BrowserWindow): Promise<void> {
+    if (win.isDestroyed()) return;
+    const style = this.displayStyling.get(displayId);
+    if (!style) return;
+
+    win.webContents.setZoomFactor(style.zoomFactor || 1.0);
+
+    if (style.cursorCssKey) {
+      try {
+        await win.webContents.removeInsertedCSS(style.cursorCssKey);
+      } catch {
+        // Key may have belonged to a previous document navigation
+      }
+      style.cursorCssKey = undefined;
+    }
+
+    if (style.hideCursor) {
+      try {
+        style.cursorCssKey = await win.webContents.insertCSS('* { cursor: none !important; }');
+      } catch {
+        // Ignore if page is currently mid-navigation
+      }
+    }
   }
 
   /**
@@ -60,7 +123,7 @@ export class WindowManager {
     logger.info('WindowManager', `Detected ${displays.length} physical display(s).`);
 
     // Clean up any stale windows
-    for (const [id, win] of this.kioskWindows) {
+    for (const [id] of this.kioskWindows) {
       if (!displays.some((d) => d.id === id)) {
         this.closeKioskWindowForDisplay(id);
       }
@@ -74,7 +137,7 @@ export class WindowManager {
   /**
    * Creates and pins a borderless fullscreen kiosk window to a specific physical display.
    */
-  public createKioskWindowForDisplay(display: Display, displayIndex?: number): BrowserWindow {
+  public createKioskWindowForDisplay(display: Display, displayIndex?: number): BrowserWindow | null {
     // If window already exists for this display, reuse/update it
     let win = this.kioskWindows.get(display.id);
     if (win && !win.isDestroyed()) {
@@ -95,10 +158,10 @@ export class WindowManager {
 
     if (!displayConf.enabled) {
       logger.info('WindowManager', `Display #${display.id} is disabled in config. Skipping.`);
-      return null as any;
+      return null;
     }
 
-    const preloadPath = path.join(__dirname, '..', 'preload', 'index.js');
+    const preloadPath = path.join(__dirname, '..', 'preload', 'kiosk.js');
 
     win = new BrowserWindow({
       x: display.bounds.x,
@@ -161,19 +224,17 @@ export class WindowManager {
 
     const targetUrl = displayConf.url || config.defaultUrl;
 
-    // Apply zoom factor and mouse suppression on DOM ready
-    const applyStyling = () => {
-      if (!win || win.isDestroyed()) return;
-      if (displayConf.zoomFactor && displayConf.zoomFactor !== 1.0) {
-        win.webContents.setZoomFactor(displayConf.zoomFactor);
-      }
-      if (displayConf.hideCursor) {
-        win.webContents.insertCSS('* { cursor: none !important; }').catch(() => {});
-      }
+    this.displayStyling.set(display.id, {
+      hideCursor: displayConf.hideCursor,
+      zoomFactor: displayConf.zoomFactor ?? 1.0,
+    });
+
+    const handleStyling = () => {
+      void this.applyDisplayStyling(display.id, win!);
     };
 
-    win.webContents.on('dom-ready', applyStyling);
-    win.webContents.on('did-finish-load', applyStyling);
+    win.webContents.on('dom-ready', handleStyling);
+    win.webContents.on('did-finish-load', handleStyling);
 
     if (displayConf.userAgent) {
       win.webContents.setUserAgent(displayConf.userAgent);
@@ -201,6 +262,7 @@ export class WindowManager {
 
     win.on('closed', () => {
       this.kioskWindows.delete(display.id);
+      this.displayStyling.delete(display.id);
       watchdogService.unregisterWindow(display.id);
     });
 
@@ -224,6 +286,7 @@ export class WindowManager {
       win.close();
     }
     this.kioskWindows.delete(displayId);
+    this.displayStyling.delete(displayId);
     watchdogService.unregisterWindow(displayId);
   }
 
@@ -265,9 +328,18 @@ export class WindowManager {
       }
 
       if (!win || win.isDestroyed()) {
-        this.createKioskWindowForDisplay(display, i);
+        if (this.isKioskActive) {
+          this.createKioskWindowForDisplay(display, i);
+        }
       } else {
         const targetUrl = displayConf.url || newConfig.defaultUrl;
+        const prevStyling = this.displayStyling.get(display.id);
+        this.displayStyling.set(display.id, {
+          hideCursor: displayConf.hideCursor,
+          zoomFactor: displayConf.zoomFactor ?? 1.0,
+          cursorCssKey: prevStyling?.cursorCssKey,
+        });
+
         watchdogService.updateDisplayConfig(display.id, {
           targetUrl,
           fallbackUrl: displayConf.fallbackUrl,
@@ -279,12 +351,7 @@ export class WindowManager {
           reloadNow: true,
         });
 
-        if (displayConf.hideCursor) {
-          win.webContents.insertCSS('* { cursor: none !important; }').catch(() => {});
-        }
-        if (displayConf.zoomFactor) {
-          win.webContents.setZoomFactor(displayConf.zoomFactor);
-        }
+        void this.applyDisplayStyling(display.id, win);
       }
     }
   }
@@ -302,6 +369,7 @@ export class WindowManager {
     const primaryDisplay = screen.getPrimaryDisplay();
     const preloadPath = path.join(__dirname, '..', 'preload', 'index.js');
     const setupHtmlPath = path.join(__dirname, '..', 'renderer', 'setup.html');
+    const setupUrl = this.getSetupHtmlUrl();
 
     this.setupWindow = new BrowserWindow({
       width: Math.min(1080, primaryDisplay.workArea.width - 40),
@@ -319,6 +387,28 @@ export class WindowManager {
         nodeIntegration: false,
         sandbox: true,
       },
+    });
+
+    // Open external links safely in OS browser instead of spawning Electron windows
+    this.setupWindow.webContents.setWindowOpenHandler(({ url }) => {
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'mailto:') {
+          shell.openExternal(parsed.href).catch((err) => {
+            logger.warn('WindowManager', 'Failed to open external URL from setup window:', err);
+          });
+        }
+      } catch {
+        // Ignore invalid URLs
+      }
+      return { action: 'deny' };
+    });
+
+    this.setupWindow.webContents.on('will-navigate', (event, url) => {
+      if (!WindowManager.matchesFileUrlPrefix(url, setupUrl)) {
+        event.preventDefault();
+        logger.warn('WindowManager', `Blocked navigation in setup window to external URL: ${url}`);
+      }
     });
 
     // Handle setup window keyboard shortcuts (Ctrl+Q to quit)
@@ -352,6 +442,11 @@ export class WindowManager {
   public identifyDisplays(): void {
     logger.info('WindowManager', 'Flashing screen identification badges...');
 
+    for (const timer of this.identifyTimers) {
+      clearTimeout(timer);
+    }
+    this.identifyTimers = [];
+
     // Close any previous identify overlays
     for (const [, win] of this.identifyWindows) {
       if (!win.isDestroyed()) win.close();
@@ -359,7 +454,7 @@ export class WindowManager {
     this.identifyWindows.clear();
 
     const displays = screen.getAllDisplays();
-    const identifyHtmlPath = path.join(__dirname, '..', 'renderer', 'identify.html');
+    const identifyHtmlUrl = pathToFileURL(path.join(__dirname, '..', 'renderer', 'identify.html'));
 
     displays.forEach((display, index) => {
       const overlay = new BrowserWindow({
@@ -383,23 +478,23 @@ export class WindowManager {
       overlay.setAlwaysOnTop(true, 'screen-saver');
       overlay.setIgnoreMouseEvents(true);
 
-      const query = new URLSearchParams({
-        index: String(index + 1),
-        id: String(display.id),
-        res: `${display.bounds.width}x${display.bounds.height}`,
-        isPrimary: String(display.id === screen.getPrimaryDisplay().id),
-      });
+      const overlayUrl = new URL(identifyHtmlUrl.href);
+      overlayUrl.searchParams.set('index', String(index + 1));
+      overlayUrl.searchParams.set('id', String(display.id));
+      overlayUrl.searchParams.set('res', `${display.bounds.width}x${display.bounds.height}`);
+      overlayUrl.searchParams.set('isPrimary', String(display.id === screen.getPrimaryDisplay().id));
 
-      overlay.loadURL(`file://${identifyHtmlPath}?${query.toString()}`);
+      overlay.loadURL(overlayUrl.href);
       this.identifyWindows.set(display.id, overlay);
 
       // Auto-close after 5 seconds
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         if (!overlay.isDestroyed()) {
           overlay.close();
         }
         this.identifyWindows.delete(display.id);
       }, 5000);
+      this.identifyTimers.push(timer);
     });
   }
 

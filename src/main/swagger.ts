@@ -92,9 +92,9 @@ If configured with an API token, include either:
                     uptimeSeconds: { type: 'integer', example: 3600 },
                     platform: { type: 'string', example: 'win32' },
                     arch: { type: 'string', example: 'x64' },
-                    nodeVersion: { type: 'string', example: '22.10.0' },
-                    electronVersion: { type: 'string', example: '34.0.0' },
-                    chromeVersion: { type: 'string', example: '132.0.6834.83' },
+                    nodeVersion: { type: 'string', example: '24.22.0' },
+                    electronVersion: { type: 'string', example: '45.5.0' },
+                    chromeVersion: { type: 'string', example: '156.0.8078.48' },
                     memoryUsageMb: {
                       type: 'object',
                       properties: {
@@ -493,7 +493,7 @@ If configured with an API token, include either:
       SignageConfig: {
         type: 'object',
         properties: {
-          version: { type: 'string', example: '1.0.0' },
+          version: { type: 'string', example: APP_VERSION },
           defaultUrl: { type: 'string', example: 'https://www.youtube.com' },
           hideCursorGlobal: { type: 'boolean', example: true },
           defaultReloadIntervalMinutes: { type: 'number', example: 60 },
@@ -505,7 +505,7 @@ If configured with an API token, include either:
             properties: {
               enabled: { type: 'boolean', example: true },
               port: { type: 'number', example: 9191 },
-              host: { type: 'string', example: '0.0.0.0' },
+              host: { type: 'string', example: '127.0.0.1' },
               authToken: { type: 'string', example: '' },
               cors: { type: 'boolean', example: true },
             },
@@ -554,7 +554,7 @@ export function getSwaggerHtml(): string {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${APP_TITLE} - Interactive API Explorer</title>
-  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.18.2/swagger-ui.css">
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui.css" integrity="sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc" crossorigin="anonymous">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2338bdf8'><rect x='2' y='3' width='20' height='14' rx='2'/><line x1='8' y1='21' x2='16' y2='21'/></svg>">
   <style>
     :root {
@@ -828,8 +828,8 @@ export function getSwaggerHtml(): string {
 
   <div id="swagger-ui"></div>
 
-  <script src="https://unpkg.com/swagger-ui-dist@5.18.2/swagger-ui-bundle.js" crossorigin="anonymous"></script>
-  <script src="https://unpkg.com/swagger-ui-dist@5.18.2/swagger-ui-standalone-preset.js" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui-bundle.js" integrity="sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui-standalone-preset.js" integrity="sha384-My2aDM4r2Mbm3ybHcubKm9O9U8FEjvF/O5nGvE9YK5dzqOTbWEKa79RPJ1krdMaF" crossorigin="anonymous"></script>
   <script>
     window.onload = () => {
       if (typeof SwaggerUIBundle !== 'undefined') {

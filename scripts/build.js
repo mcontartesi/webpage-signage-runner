@@ -55,7 +55,7 @@ async function build() {
     entryPoints: [path.join(rootDir, 'src', 'main', 'index.ts')],
     bundle: true,
     platform: 'node',
-    target: 'node20',
+    target: 'node24',
     format: 'cjs',
     outfile: path.join(distDir, 'main', 'index.js'),
     external: ['electron'],
@@ -64,14 +64,17 @@ async function build() {
     logLevel: 'info',
   });
 
-  // 2. Build Preload Scripts
+  // 2. Build Preload Scripts (setup + isolated kiosk preload)
   const preloadContext = await esbuild.context({
-    entryPoints: [path.join(rootDir, 'src', 'preload', 'index.ts')],
+    entryPoints: [
+      path.join(rootDir, 'src', 'preload', 'index.ts'),
+      path.join(rootDir, 'src', 'preload', 'kiosk.ts'),
+    ],
     bundle: true,
     platform: 'node',
-    target: 'node20',
+    target: 'node24',
     format: 'cjs',
-    outfile: path.join(distDir, 'preload', 'index.js'),
+    outdir: path.join(distDir, 'preload'),
     external: ['electron'],
     sourcemap: !isProd,
     minify: isProd,
@@ -90,7 +93,7 @@ async function build() {
       entryPoints: existingRendererEntries,
       bundle: true,
       platform: 'browser',
-      target: 'chrome120',
+      target: 'chrome156',
       format: 'iife',
       outdir: path.join(distDir, 'renderer'),
       sourcemap: !isProd,

@@ -4,13 +4,13 @@
 
 **Enterprise-Grade, Unattended Multi-Display Digital Signage Kiosk & Video Wall Orchestrator for Windows and Linux.**
 
-[![Release: v1.1.2](https://img.shields.io/badge/Release-v1.1.2-0ea5e9?logo=github&logoColor=white)](https://github.com/mcontartesi/webpage-signage-runner/releases)
+[![Release: v1.2.0](https://img.shields.io/badge/Release-v1.2.0-0ea5e9?logo=github&logoColor=white)](https://github.com/mcontartesi/webpage-signage-runner/releases)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-38bdf8?logo=googlechrome&logoColor=white)](https://mcontartesi.github.io/webpage-signage-runner/)
 [![Wiki Documentation](https://img.shields.io/badge/Documentation-GitHub%20Wiki-blueviolet?logo=gitbook&logoColor=white)](https://github.com/mcontartesi/webpage-signage-runner/wiki)
 [![Downloads](https://img.shields.io/badge/Downloads-Windows%20%7C%20Linux-10b981?logo=windows&logoColor=white)](https://github.com/mcontartesi/webpage-signage-runner/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Electron](https://img.shields.io/badge/Electron-44.0-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
+[![Electron](https://img.shields.io/badge/Electron-45.5-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-lightgrey)](DEPLOYMENT.md)
 [![Created By Maximiliano Contartesi](https://img.shields.io/badge/Author-Maximiliano%20Contartesi-0ea5e9?logo=github&logoColor=white)](https://github.com/mcontartesi)
 
@@ -58,17 +58,17 @@ Engineered for 24/7 reliability in demanding commercial environments, retail sto
 
 | Package Type | File | Description | Download Link |
 |---|---|---|---|
-| **Setup Installer** | `Webpage-Signage-Runner-Setup-1.1.2-x64.exe` | Standard Windows Installer with Desktop/Start Menu shortcuts & autostart options | [⬇️ Download Installer](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/Webpage-Signage-Runner-Setup-1.1.2-x64.exe) |
-| **Portable Executable** | `Webpage-Signage-Runner-Portable-1.1.2-x64.exe` | Standalone portable executable. Run from any USB drive or folder with zero installation | [⬇️ Download Portable](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/Webpage-Signage-Runner-Portable-1.1.2-x64.exe) |
+| **Setup Installer** | `Webpage-Signage-Runner-Setup-1.2.0-x64.exe` | Standard Windows Installer with Desktop/Start Menu shortcuts & autostart options | [⬇️ Download Installer](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/Webpage-Signage-Runner-Setup-1.2.0-x64.exe) |
+| **Portable Executable** | `Webpage-Signage-Runner-Portable-1.2.0-x64.exe` | Standalone portable executable. Run from any USB drive or folder with zero installation | [⬇️ Download Portable](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/Webpage-Signage-Runner-Portable-1.2.0-x64.exe) |
 
 ### 🐧 Linux (Ubuntu, Debian, Fedora, RHEL, Arch, Raspberry Pi OS x64)
 
 | Package Format | File | Description | Download Link |
 |---|---|---|---|
-| **AppImage** | `webpage-signage-runner-1.1.2-x64.AppImage` | Universal standalone Linux executable (runs across all major distributions) | [⬇️ Download AppImage](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.1.2-x64.AppImage) |
-| **Debian / Ubuntu** | `webpage-signage-runner-1.1.2-x64.deb` | Native `.deb` package for Ubuntu, Debian, Linux Mint, and derivatives | [⬇️ Download .deb](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.1.2-x64.deb) |
-| **Fedora / RHEL** | `webpage-signage-runner-1.1.2-x64.rpm` | Native `.rpm` package for Fedora, CentOS, Red Hat Enterprise Linux, Rocky Linux | [⬇️ Download .rpm](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.1.2-x64.rpm) |
-| **Tarball** | `webpage-signage-runner-1.1.2-x64.tar.gz` | Portable binary tar archive for custom deployments | [⬇️ Download .tar.gz](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.1.2-x64.tar.gz) |
+| **AppImage** | `webpage-signage-runner-1.2.0-x64.AppImage` | Universal standalone Linux executable (runs across all major distributions) | [⬇️ Download AppImage](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.2.0-x64.AppImage) |
+| **Debian / Ubuntu** | `webpage-signage-runner-1.2.0-x64.deb` | Native `.deb` package for Ubuntu, Debian, Linux Mint, and derivatives | [⬇️ Download .deb](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.2.0-x64.deb) |
+| **Fedora / RHEL** | `webpage-signage-runner-1.2.0-x64.rpm` | Native `.rpm` package for Fedora, CentOS, Red Hat Enterprise Linux, Rocky Linux | [⬇️ Download .rpm](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.2.0-x64.rpm) |
+| **Tarball** | `webpage-signage-runner-1.2.0-x64.tar.gz` | Portable binary tar archive for custom deployments | [⬇️ Download .tar.gz](https://github.com/mcontartesi/webpage-signage-runner/releases/latest/download/webpage-signage-runner-1.2.0-x64.tar.gz) |
 
 👉 **[View all Releases and Version Changelogs on GitHub Releases](https://github.com/mcontartesi/webpage-signage-runner/releases)**
 
@@ -214,7 +214,7 @@ The application stores its configuration file in the OS user data directory:
 
 ```json
 {
-  "version": "1.0.0",
+  "version": "1.2.0",
   "defaultUrl": "https://www.youtube.com",
   "hideCursorGlobal": true,
   "defaultReloadIntervalMinutes": 60,
@@ -224,7 +224,7 @@ The application stores its configuration file in the OS user data directory:
   "api": {
     "enabled": true,
     "port": 9191,
-    "host": "0.0.0.0",
+    "host": "127.0.0.1",
     "authToken": "signage-secret-token-12345",
     "cors": true
   },
@@ -275,7 +275,7 @@ The application stores its configuration file in the OS user data directory:
 ## 🛠️ Developer Quick Start & Build Instructions
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) v20.x or v22.x LTS
+- [Node.js](https://nodejs.org/) v22.12+ or v24.x LTS
 - npm v10+
 
 ### 1. Clone the Repository

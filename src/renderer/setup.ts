@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../common/constants';
 import { SignageConfig, RuntimeDisplayInfo, DisplayConfig } from '../common/types';
 import type { SignageAPI } from '../preload/index';
 
@@ -5,6 +6,16 @@ declare global {
   interface Window {
     signageAPI: SignageAPI;
   }
+}
+
+function parseIntOrDefault(value: string, fallback: number): number {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isNaN(parsed) ? fallback : parsed;
+}
+
+function parseFloatOrDefault(value: string, fallback: number): number {
+  const parsed = Number.parseFloat(value);
+  return Number.isNaN(parsed) ? fallback : parsed;
 }
 
 function escapeHtml(str: unknown): string {
@@ -57,8 +68,20 @@ class SetupController {
   private toastTimeout: any = null;
 
   public async init(): Promise<void> {
+    this.syncVersionBadges();
     this.bindEvents();
     await this.loadData();
+  }
+
+  private syncVersionBadges(): void {
+    const versionBadge = document.querySelector('.version-badge');
+    if (versionBadge) {
+      versionBadge.textContent = `v${APP_VERSION}`;
+    }
+    const modalVersion = document.querySelector('.modal-version');
+    if (modalVersion) {
+      modalVersion.textContent = `Version ${APP_VERSION} • Open Source MIT License`;
+    }
   }
 
   private bindEvents(): void {
@@ -224,7 +247,7 @@ class SetupController {
 
     this.inputApiEnabled.checked = this.config.api?.enabled ?? true;
     this.inputApiPort.value = String(this.config.api?.port || 9191);
-    this.inputApiHost.value = this.config.api?.host || '0.0.0.0';
+    this.inputApiHost.value = this.config.api?.host || '127.0.0.1';
     this.inputApiToken.value = this.config.api?.authToken || '';
     this.updateApiFieldsState();
 
@@ -232,6 +255,29 @@ class SetupController {
     this.inputWatchdogRetry.value = String(this.config.defaultRetryIntervalSeconds ?? 10);
     this.inputWatchdogClearCache.checked = this.config.watchdog?.clearCacheOnReload ?? true;
     this.inputWatchdogAutoRecover.checked = this.config.watchdog?.autoRecoverCrashes ?? true;
+  }
+
+  private findExistingDisplayConfig(display: RuntimeDisplayInfo, index: number): DisplayConfig | undefined {
+    const displays = this.config?.displays || [];
+    let existing = displays.find((d) => String(d.id) === String(display.id));
+    if (!existing) {
+      existing = displays.find((d) => d.displayIndex === index);
+    }
+    if (!existing && displays[index]) {
+      existing = displays[index];
+    }
+    if (!existing && this.displays.length === 1 && displays.length >= 1) {
+      existing = displays[0];
+    }
+    if (!existing && display.isPrimary) {
+      existing = displays.find((d) => d.isPrimary);
+    }
+    if (!existing && display.bounds) {
+      existing = displays.find(
+        (d) => d.bounds && d.bounds.x === display.bounds.x && d.bounds.y === display.bounds.y
+      );
+    }
+    return existing;
   }
 
   private formatHeadersToString(headers?: Record<string, string>): string {
@@ -281,25 +327,7 @@ class SetupController {
     }
 
     this.displays.forEach((display, index) => {
-      // Find existing config using multi-tier smart matching
-      let existingConfig = this.config.displays.find((d) => String(d.id) === String(display.id));
-      if (!existingConfig && this.config.displays.find((d) => d.displayIndex === index)) {
-        existingConfig = this.config.displays.find((d) => d.displayIndex === index);
-      }
-      if (!existingConfig && this.config.displays[index]) {
-        existingConfig = this.config.displays[index];
-      }
-      if (!existingConfig && this.displays.length === 1 && this.config.displays.length >= 1) {
-        existingConfig = this.config.displays[0];
-      }
-      if (!existingConfig && display.isPrimary) {
-        existingConfig = this.config.displays.find((d) => d.isPrimary);
-      }
-      if (!existingConfig && display.bounds) {
-        existingConfig = this.config.displays.find(
-          (d) => d.bounds && d.bounds.x === display.bounds.x && d.bounds.y === display.bounds.y
-        );
-      }
+      const existingConfig = this.findExistingDisplayConfig(display, index);
 
       const targetUrl = existingConfig?.url || this.config.defaultUrl || 'https://www.youtube.com';
       const httpMethod = existingConfig?.httpMethod || 'GET';
@@ -525,9 +553,13 @@ class SetupController {
       const parsedHeaders = headersInput ? this.parseHeadersFromString(headersInput.value) : undefined;
       const requestBody = bodyInput ? bodyInput.value.trim() || undefined : undefined;
       const matchedDisplay = this.displays.find((d) => String(d.id) === String(displayId)) || this.displays[index];
+      const existingDisplayConfig = matchedDisplay
+        ? this.findExistingDisplayConfig(matchedDisplay, index)
+        : undefined;
 
       displaysConfig.push({
         id: isNaN(Number(displayId)) ? displayId : Number(displayId),
+        label: existingDisplayConfig?.label,
         displayIndex: index,
         isPrimary: matchedDisplay?.isPrimary ?? (index === 0),
         bounds: matchedDisplay ? { ...matchedDisplay.bounds } : undefined,
@@ -536,32 +568,34 @@ class SetupController {
         headers: parsedHeaders,
         requestBody,
         fallbackUrl: fallbackInput.value.trim() || undefined,
-        reloadIntervalMinutes: parseInt(reloadInput.value, 10) || 60,
-        retryIntervalSeconds: parseInt(retryInput.value, 10) || 10,
-        zoomFactor: parseFloat(zoomInput.value) || 1.0,
+        reloadIntervalMinutes: parseIntOrDefault(reloadInput.value, 60),
+        retryIntervalSeconds: parseIntOrDefault(retryInput.value, 10),
+        zoomFactor: parseFloatOrDefault(zoomInput.value, 1.0),
+        userAgent: existingDisplayConfig?.userAgent,
+        partition: existingDisplayConfig?.partition,
         hideCursor: cursorInput.checked,
         enabled: enableInput.checked,
       });
     }
 
     const payloadConfig: SignageConfig = {
-      version: this.config?.version || '1.1.0',
+      version: APP_VERSION,
       defaultUrl: globalDefaultUrl,
       hideCursorGlobal: this.inputGlobalHideCursor.checked,
-      defaultReloadIntervalMinutes: parseInt(this.inputWatchdogReload.value, 10) || 60,
-      defaultRetryIntervalSeconds: parseInt(this.inputWatchdogRetry.value, 10) || 10,
+      defaultReloadIntervalMinutes: parseIntOrDefault(this.inputWatchdogReload.value, 60),
+      defaultRetryIntervalSeconds: parseIntOrDefault(this.inputWatchdogRetry.value, 10),
       autoStartOnBoot: this.inputGlobalAutostart.checked,
       emergencyShortcut: this.inputGlobalShortcut.value.trim() || 'CommandOrControl+Shift+C',
       api: {
         enabled: this.inputApiEnabled.checked,
-        port: parseInt(this.inputApiPort.value, 10) || 9191,
-        host: this.inputApiHost.value.trim() || '0.0.0.0',
+        port: parseIntOrDefault(this.inputApiPort.value, 9191),
+        host: this.inputApiHost.value.trim() || '127.0.0.1',
         authToken: this.inputApiToken.value.trim(),
-        cors: true,
+        cors: this.config?.api?.cors ?? true,
       },
       watchdog: {
-        maxRetries: 10,
-        unresponsiveTimeoutSeconds: 15,
+        maxRetries: this.config?.watchdog?.maxRetries ?? 10,
+        unresponsiveTimeoutSeconds: this.config?.watchdog?.unresponsiveTimeoutSeconds ?? 15,
         clearCacheOnReload: this.inputWatchdogClearCache.checked,
         autoRecoverCrashes: this.inputWatchdogAutoRecover.checked,
       },

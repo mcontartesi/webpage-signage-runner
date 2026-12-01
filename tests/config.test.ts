@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { SignageConfigSchema, DisplayConfigSchema } from '../src/common/types';
+import { DEFAULT_CONFIG } from '../src/common/constants';
 import { ConfigManager } from '../src/main/config';
 
 describe('ConfigManager & Zod Schema', () => {
@@ -46,18 +47,35 @@ describe('ConfigManager & Zod Schema', () => {
     expect(parsed.enabled).toBe(true);
   });
 
-  it('should reject invalid URL in DisplayConfig', () => {
-    const invalidDisplay = {
-      id: 1,
-      url: 'not-a-valid-url',
-    };
-
-    expect(() => DisplayConfigSchema.parse(invalidDisplay)).toThrow();
+  it('should reject invalid or unsafe URL schemes in DisplayConfig', () => {
+    expect(() => DisplayConfigSchema.parse({ id: 1, url: 'not-a-valid-url' })).toThrow();
+    expect(() => DisplayConfigSchema.parse({ id: 1, url: 'javascript:alert(1)' })).toThrow();
+    expect(() => DisplayConfigSchema.parse({ id: 1, url: 'file:///etc/passwd' })).toThrow();
+    expect(() => DisplayConfigSchema.parse({ id: 1, url: 'data:text/html,hi' })).toThrow();
   });
 
-  it('should validate complete SignageConfigSchema', () => {
+  it('should reject CRLF characters in DisplayConfig headers', () => {
+    expect(() =>
+      DisplayConfigSchema.parse({
+        id: 1,
+        url: 'https://example.com',
+        headers: { 'X-Header': 'good\r\nEvil: injected' },
+      })
+    ).toThrow();
+  });
+
+  it('should allow reloadIntervalMinutes: 0 to disable periodic reloads', () => {
+    const parsed = DisplayConfigSchema.parse({
+      id: 1,
+      url: 'https://example.com',
+      reloadIntervalMinutes: 0,
+    });
+    expect(parsed.reloadIntervalMinutes).toBe(0);
+  });
+
+  it('should validate complete SignageConfigSchema with secure default host 127.0.0.1 and allow 0.0.0.0 override', () => {
     const rawConfig = {
-      version: '1.1.2',
+      version: '1.2.0',
       defaultUrl: 'https://www.youtube.com',
       autoStartOnBoot: true,
       api: {
@@ -73,12 +91,17 @@ describe('ConfigManager & Zod Schema', () => {
     };
 
     const parsed = SignageConfigSchema.parse(rawConfig);
-    expect(parsed.version).toBe('1.1.2');
+    expect(parsed.version).toBe('1.2.0');
     expect(parsed.api.port).toBe(9191);
-    expect(parsed.api.host).toBe('0.0.0.0');
+    expect(parsed.api.host).toBe('127.0.0.1');
     expect(parsed.displays.length).toBe(1);
     expect(parsed.displays[0].id).toBe('display-1');
     expect(parsed.displays[0].reloadIntervalMinutes).toBe(30);
+
+    const lanParsed = SignageConfigSchema.parse({
+      api: { host: '0.0.0.0' },
+    });
+    expect(lanParsed.api.host).toBe('0.0.0.0');
   });
 
   it('should save and load configuration atomically', () => {
@@ -109,6 +132,37 @@ describe('ConfigManager & Zod Schema', () => {
     expect(loaded?.displays[0].url).toBe('https://google.com/feed');
   });
 
+  it('should preserve nested api and watchdog fields on partial save', () => {
+    const manager = new ConfigManager(tempConfigPath);
+    manager.save({
+      api: {
+        enabled: true,
+        port: 9191,
+        host: '127.0.0.1',
+        authToken: 'secret-token-xyz',
+        cors: true,
+      },
+    });
+
+    const updated = manager.save({
+      api: {
+        port: 9292,
+      },
+    });
+
+    expect(updated.api.port).toBe(9292);
+    expect(updated.api.authToken).toBe('secret-token-xyz');
+    expect(updated.api.host).toBe('127.0.0.1');
+    expect(updated.api.cors).toBe(true);
+  });
+
+  it('should isolate DEFAULT_CONFIG from mutations via get()', () => {
+    const manager = new ConfigManager(tempConfigPath);
+    const cfg = manager.get();
+    cfg.api.port = 9999;
+    expect(DEFAULT_CONFIG.api.port).toBe(9191);
+  });
+
   it('should update specific display configuration', () => {
     const manager = new ConfigManager(tempConfigPath);
     manager.save({
@@ -125,7 +179,6 @@ describe('ConfigManager & Zod Schema', () => {
     expect(display1.url).toBe('https://display1.com');
     expect(display1.reloadIntervalMinutes).toBe(15);
 
-    // Update existing display
     manager.updateDisplayConfig(1, {
       url: 'https://display1-updated.com',
     });
@@ -144,9 +197,8 @@ describe('ConfigManager & Zod Schema', () => {
     expect(manager.hasConfigFile()).toBe(false);
   });
 
-  it('should resolve display config across reboots with changed display IDs using smart matching', () => {
+  it('should resolve display config across reboots without mutating stored ID', () => {
     const manager = new ConfigManager(tempConfigPath);
-    // User configured display with ID 2528732487 (Windows runtime ID on session 1)
     manager.save({
       defaultUrl: 'https://youtube.com',
       displays: [
@@ -179,14 +231,17 @@ describe('ConfigManager & Zod Schema', () => {
       ],
     });
 
-    // On session 2 after Windows reboot, Electron assigns new display IDs (e.g. 77770001 and 77770002)
     const rebootedDisplay1 = manager.getDisplayConfig(77770001, {
       displayIndex: 0,
       isPrimary: true,
       bounds: { x: 0, y: 0, width: 1920, height: 1080 },
     });
+    expect(rebootedDisplay1.id).toBe(77770001);
     expect(rebootedDisplay1.url).toBe('https://custom-signage.example.com');
     expect(rebootedDisplay1.zoomFactor).toBe(1.25);
+
+    // Original stored ID inside manager.get() remains unchanged
+    expect(manager.get().displays[0].id).toBe(2528732487);
 
     const rebootedDisplay2 = manager.getDisplayConfig(77770002, {
       displayIndex: 1,
@@ -215,7 +270,6 @@ describe('ConfigManager & Zod Schema', () => {
       ],
     });
 
-    // On reboot, single screen gets ID 99998888
     const singleScreenConfig = manager.getDisplayConfig(99998888, { displayIndex: 0 });
     expect(singleScreenConfig.url).toBe('https://solo-kiosk.example.com');
     expect(singleScreenConfig.zoomFactor).toBe(1.5);

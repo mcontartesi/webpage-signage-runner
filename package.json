@@ -1,6 +1,6 @@
 {
   "name": "webpage-signage-runner",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Production-grade, unattended Multi-Display Digital Signage Kiosk runner for Windows and Linux",
   "author": "Maximiliano Contartesi",
   "license": "MIT",
@@ -22,6 +22,7 @@
   ],
   "scripts": {
     "clean": "node scripts/clean.js",
+    "schema:generate": "node scripts/generate-schema.js",
     "build": "node scripts/build.js",
     "build:watch": "node scripts/build.js --watch",
     "typecheck": "tsc --noEmit",
@@ -38,15 +39,18 @@
     "wiki": "node scripts/publish-wiki.js",
     "wiki:publish": "node scripts/publish-wiki.js"
   },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "dependencies": {
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.3.0",
-    "electron": "^44.0.0",
-    "electron-builder": "^26.15.3",
+    "@types/node": "^24.19.4",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.2"
   }
 }

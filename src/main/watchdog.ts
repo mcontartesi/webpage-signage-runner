@@ -1,6 +1,11 @@
 import { BrowserWindow, session } from 'electron';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
+import { WatchdogConfig } from '../common/types';
+import { configManager } from './config';
 import { logger } from './logger';
+
+const VALID_HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
 export interface DisplayState {
   displayId: number;
@@ -19,22 +24,47 @@ export interface DisplayState {
   retryTimer?: NodeJS.Timeout;
   cacheReloadTimer?: NodeJS.Timeout;
   unresponsiveTimer?: NodeJS.Timeout;
+  crashRecoveryTimer?: NodeJS.Timeout;
+  loadingOfflinePage?: boolean;
+  lastFailureAt?: number;
 }
 
 export class WatchdogService {
   private displayStates: Map<number, DisplayState> = new Map();
   private onCrashCallback?: (displayId: number) => void;
+  private getWatchdogConfig: () => WatchdogConfig;
+
+  constructor(getWatchdogConfig: () => WatchdogConfig = () => configManager.get().watchdog) {
+    this.getWatchdogConfig = getWatchdogConfig;
+  }
 
   public setCrashRecoveryHandler(handler: (displayId: number) => void): void {
     this.onCrashCallback = handler;
   }
 
+  public static isOfflineUrl(rawUrl: string): boolean {
+    if (!rawUrl) return false;
+    try {
+      const parsed = new URL(rawUrl);
+      return parsed.protocol === 'file:' && parsed.pathname.replace(/\\/g, '/').endsWith('/renderer/offline.html');
+    } catch {
+      return false;
+    }
+  }
+
+  private static isValidFallbackUrl(rawUrl?: string): rawUrl is string {
+    if (!rawUrl || rawUrl.trim() === '') return false;
+    try {
+      const parsed = new URL(rawUrl.trim());
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'file:';
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * Builds Electron loadURL options from method, headers, and requestBody.
-   */
-  /**
-   * Builds Electron loadURL options from method, headers, and requestBody.
-   * Optionally appends cache-busting headers for forced hard reload.
+   * Strips unsafe CRLF characters from headers and optionally appends cache-busting headers.
    */
   public static buildLoadOptions(
     httpMethod?: 'GET' | 'POST' | 'PUT',
@@ -44,7 +74,20 @@ export class WatchdogService {
   ): { extraHeaders?: string; postData?: Array<{ type: 'rawData'; bytes: Buffer }> } {
     const options: { extraHeaders?: string; postData?: Array<{ type: 'rawData'; bytes: Buffer }> } = {};
 
-    const headerMap: Record<string, string> = { ...(headers || {}) };
+    const headerMap: Record<string, string> = {};
+    if (headers) {
+      for (const [k, v] of Object.entries(headers)) {
+        const key = k.trim();
+        if (!key || v === undefined) continue;
+        const val = String(v);
+        if (!VALID_HEADER_NAME.test(key) || /[\r\n]/.test(key) || /[\r\n]/.test(val)) {
+          logger.warn('Watchdog', `Dropped unsafe HTTP header "${key}" containing invalid characters.`);
+          continue;
+        }
+        headerMap[key] = val;
+      }
+    }
+
     if (forceCacheBusting) {
       headerMap['Pragma'] = 'no-cache';
       headerMap['Cache-Control'] = 'no-cache, no-store, must-revalidate';
@@ -52,8 +95,7 @@ export class WatchdogService {
 
     if (Object.keys(headerMap).length > 0) {
       options.extraHeaders = Object.entries(headerMap)
-        .filter(([k, v]) => k.trim() !== '' && v !== undefined)
-        .map(([k, v]) => `${k.trim()}: ${v}`)
+        .map(([k, v]) => `${k}: ${v}`)
         .join('\n');
     }
 
@@ -118,6 +160,7 @@ export class WatchdogService {
       isResponsive: true,
       retryIntervalSeconds,
       reloadIntervalMinutes,
+      loadingOfflinePage: false,
     };
 
     this.displayStates.set(displayId, state);
@@ -137,6 +180,7 @@ export class WatchdogService {
     if (state.retryTimer) clearTimeout(state.retryTimer);
     if (state.cacheReloadTimer) clearInterval(state.cacheReloadTimer);
     if (state.unresponsiveTimer) clearTimeout(state.unresponsiveTimer);
+    if (state.crashRecoveryTimer) clearTimeout(state.crashRecoveryTimer);
 
     this.displayStates.delete(displayId);
     logger.info('Watchdog', `Unregistered display #${displayId}`);
@@ -148,11 +192,19 @@ export class WatchdogService {
 
     // 1. Did start loading
     contents.on('did-start-loading', () => {
-      state.status = 'loading';
+      if (!state.loadingOfflinePage) {
+        state.status = 'loading';
+      }
     });
 
-    // 2. Did finish loading successfully
+    // 2. Did finish loading successfully (ignore local offline fallback page)
     contents.on('did-finish-load', () => {
+      const currentUrl = typeof contents.getURL === 'function' ? contents.getURL() : '';
+      if (state.loadingOfflinePage || WatchdogService.isOfflineUrl(currentUrl)) {
+        state.loadingOfflinePage = false;
+        return;
+      }
+
       state.status = 'active';
       state.failureCount = 0;
       state.lastReloadTime = new Date().toISOString();
@@ -164,38 +216,53 @@ export class WatchdogService {
     });
 
     // 3. Intercept failed loads (did-fail-load and did-fail-provisional-load)
-    contents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    const onLoadFailed = (
+      _event: unknown,
+      errorCode: number,
+      errorDescription: string,
+      validatedURL: string,
+      isMainFrame: boolean
+    ) => {
       if (!isMainFrame) return;
       // Error code -3 is ERR_ABORTED (usually triggered by client redirects or stopped navigation)
       if (errorCode === -3) {
         logger.debug('Watchdog', `Display #${displayId} load aborted (ERR_ABORTED), ignoring.`);
         return;
       }
-      this.handleLoadFailure(state, errorCode, errorDescription, validatedURL);
-    });
+      if (WatchdogService.isOfflineUrl(validatedURL)) return;
 
-    contents.on('did-fail-provisional-load', (event, errorCode, errorDescription, validatedURL, isMainFrame) => {
-      if (!isMainFrame) return;
-      if (errorCode === -3) return;
+      const now = Date.now();
+      if (state.lastFailureAt && now - state.lastFailureAt < 500) {
+        return;
+      }
+      state.lastFailureAt = now;
+
       this.handleLoadFailure(state, errorCode, errorDescription, validatedURL);
-    });
+    };
+
+    contents.on('did-fail-load', onLoadFailed);
+    contents.on('did-fail-provisional-load', onLoadFailed);
 
     // 4. Watchdog: Renderer Unresponsive
     contents.on('unresponsive', () => {
+      const timeoutSeconds = this.getWatchdogConfig().unresponsiveTimeoutSeconds;
       logger.warn('Watchdog', `Display #${displayId} renderer became UNRESPONSIVE`);
       state.isResponsive = false;
       state.status = 'unresponsive';
 
-      // Set grace timer before forcing reload
       if (!state.unresponsiveTimer) {
         state.unresponsiveTimer = setTimeout(() => {
-          logger.error('Watchdog', `Display #${displayId} unresponsive timeout reached (15s). Forcing reload.`);
+          state.unresponsiveTimer = undefined;
+          logger.error(
+            'Watchdog',
+            `Display #${displayId} unresponsive timeout reached (${timeoutSeconds}s). Forcing reload.`
+          );
           try {
             win.webContents.forcefullyCrashRenderer();
           } catch {
-            this.reloadDisplay(displayId, true);
+            void this.reloadDisplay(displayId, this.getWatchdogConfig().clearCacheOnReload);
           }
-        }, 15000);
+        }, timeoutSeconds * 1000);
       }
     });
 
@@ -210,21 +277,33 @@ export class WatchdogService {
     });
 
     // 5. Watchdog: Render process crashed / gone
-    contents.on('render-process-gone', (event, details) => {
+    contents.on('render-process-gone', (_event, details) => {
       logger.error('Watchdog', `Display #${displayId} render process gone: reason=${details.reason}, exitCode=${details.exitCode}`);
       state.status = 'error';
 
+      const watchdogConfig = this.getWatchdogConfig();
+      if (!watchdogConfig.autoRecoverCrashes) {
+        logger.warn('Watchdog', `Auto-recovery is disabled; leaving display #${displayId} in error state.`);
+        return;
+      }
+
+      if (state.crashRecoveryTimer) {
+        clearTimeout(state.crashRecoveryTimer);
+      }
+
       if (this.onCrashCallback) {
         logger.info('Watchdog', `Attempting auto-recovery for crashed display #${displayId}...`);
-        setTimeout(() => {
+        state.crashRecoveryTimer = setTimeout(() => {
+          state.crashRecoveryTimer = undefined;
           if (this.onCrashCallback) {
             this.onCrashCallback(displayId);
           }
         }, 2000);
       } else {
-        setTimeout(() => {
+        state.crashRecoveryTimer = setTimeout(() => {
+          state.crashRecoveryTimer = undefined;
           if (!win.isDestroyed()) {
-            this.reloadDisplay(displayId, true);
+            void this.reloadDisplay(displayId, watchdogConfig.clearCacheOnReload);
           }
         }, 2000);
       }
@@ -232,27 +311,48 @@ export class WatchdogService {
   }
 
   /**
-   * Handles network / loading errors by redirecting to offline.html with countdown parameters.
+   * Handles network / loading errors by redirecting to fallbackUrl (after maxRetries) or offline.html.
    */
   private handleLoadFailure(state: DisplayState, errorCode: number, errorDesc: string, url: string): void {
     state.failureCount++;
     state.status = 'offline';
-    logger.warn('Watchdog', `Display #${state.displayId} failed to load "${url}" [code: ${errorCode}, error: ${errorDesc}, attempt: ${state.failureCount}]`);
+    logger.warn(
+      'Watchdog',
+      `Display #${state.displayId} failed to load "${url}" [code: ${errorCode}, error: ${errorDesc}, attempt: ${state.failureCount}]`
+    );
+
+    const watchdogConfig = this.getWatchdogConfig();
+    if (state.failureCount >= watchdogConfig.maxRetries && WatchdogService.isValidFallbackUrl(state.fallbackUrl)) {
+      if (state.retryTimer) {
+        clearTimeout(state.retryTimer);
+        state.retryTimer = undefined;
+      }
+      state.loadingOfflinePage = false;
+      logger.warn(
+        'Watchdog',
+        `Display #${state.displayId} reached maxRetries (${watchdogConfig.maxRetries}). Switching to fallbackUrl: ${state.fallbackUrl}`
+      );
+      if (!state.window.isDestroyed()) {
+        state.window.loadURL(state.fallbackUrl.trim()).catch((err) => {
+          logger.error('Watchdog', `Failed to load fallbackUrl for display #${state.displayId}:`, err);
+        });
+      }
+      return;
+    }
 
     const offlinePath = path.join(__dirname, '..', 'renderer', 'offline.html');
-    const queryParams = new URLSearchParams({
-      displayId: String(state.displayId),
-      targetUrl: state.targetUrl,
-      errorCode: String(errorCode),
-      errorDesc: errorDesc || 'Network error or host unreachable',
-      retrySeconds: String(state.retryIntervalSeconds),
-      attempt: String(state.failureCount),
-    });
-
-    const offlineUrlWithParams = `file://${offlinePath}?${queryParams.toString()}`;
+    const offlineUrl = pathToFileURL(offlinePath);
+    offlineUrl.searchParams.set('displayId', String(state.displayId));
+    offlineUrl.searchParams.set('targetUrl', state.targetUrl);
+    offlineUrl.searchParams.set('errorCode', String(errorCode));
+    offlineUrl.searchParams.set('errorDesc', errorDesc || 'Network error or host unreachable');
+    offlineUrl.searchParams.set('retrySeconds', String(state.retryIntervalSeconds));
+    offlineUrl.searchParams.set('attempt', String(state.failureCount));
 
     if (!state.window.isDestroyed()) {
-      state.window.loadURL(offlineUrlWithParams).catch((err) => {
+      state.loadingOfflinePage = true;
+      state.window.loadURL(offlineUrl.href).catch((err) => {
+        state.loadingOfflinePage = false;
         logger.error('Watchdog', `Failed to load offline fallback UI for display #${state.displayId}:`, err);
       });
     }
@@ -276,6 +376,7 @@ export class WatchdogService {
       state.retryTimer = undefined;
     }
 
+    state.loadingOfflinePage = false;
     logger.info('Watchdog', `Retrying load for display #${displayId}: [${state.httpMethod || 'GET'}] ${state.targetUrl}`);
     state.status = 'loading';
     const loadOptions = WatchdogService.buildLoadOptions(state.httpMethod, state.headers, state.requestBody, true);
@@ -304,8 +405,12 @@ export class WatchdogService {
 
     state.cacheReloadTimer = setInterval(async () => {
       if (state.window.isDestroyed()) return;
-      logger.info('Watchdog', `Executing scheduled forced full reload with cache purge for display #${state.displayId} (Interval: ${state.reloadIntervalMinutes}m)`);
-      await this.reloadDisplay(state.displayId, true);
+      const clearCache = this.getWatchdogConfig().clearCacheOnReload;
+      logger.info(
+        'Watchdog',
+        `Executing scheduled forced full reload (clearCache=${clearCache}) for display #${state.displayId} (Interval: ${state.reloadIntervalMinutes}m)`
+      );
+      await this.reloadDisplay(state.displayId, clearCache);
     }, intervalMs);
   }
 
@@ -313,14 +418,16 @@ export class WatchdogService {
    * Executes a forced full reload for a specific display with optional complete cache purge.
    * Uses hard cache-busting headers and webContents.reloadIgnoringCache() to ensure latest version.
    */
-  public async reloadDisplay(displayId: number, clearCache: boolean = true): Promise<boolean> {
+  public async reloadDisplay(displayId: number, clearCache?: boolean): Promise<boolean> {
     const state = this.displayStates.get(displayId);
     if (!state || state.window.isDestroyed()) return false;
 
-    logger.info('Watchdog', `Forced reload initiated for display #${displayId} (clearCache=${clearCache}) -> [${state.httpMethod || 'GET'}] ${state.targetUrl}`);
+    const shouldClearCache = clearCache ?? this.getWatchdogConfig().clearCacheOnReload;
+    logger.info('Watchdog', `Forced reload initiated for display #${displayId} (clearCache=${shouldClearCache}) -> [${state.httpMethod || 'GET'}] ${state.targetUrl}`);
+    state.loadingOfflinePage = false;
     state.status = 'loading';
 
-    if (clearCache) {
+    if (shouldClearCache) {
       await WatchdogService.purgeSessionCache(state.window);
     }
 
@@ -357,10 +464,11 @@ export class WatchdogService {
   /**
    * Triggers immediate forced full reload with cache purge for all active displays.
    */
-  public async reloadAll(clearCache: boolean = true): Promise<void> {
-    logger.info('Watchdog', `Forced full reload triggered for ALL displays (clearCache=${clearCache})`);
+  public async reloadAll(clearCache?: boolean): Promise<void> {
+    const shouldClearCache = clearCache ?? this.getWatchdogConfig().clearCacheOnReload;
+    logger.info('Watchdog', `Forced full reload triggered for ALL displays (clearCache=${shouldClearCache})`);
     const promises = Array.from(this.displayStates.keys()).map((id) =>
-      this.reloadDisplay(id, clearCache)
+      this.reloadDisplay(id, shouldClearCache)
     );
     await Promise.all(promises);
   }
@@ -406,7 +514,7 @@ export class WatchdogService {
     }
 
     if (options.reloadNow && !state.window.isDestroyed()) {
-      this.reloadDisplay(displayId, true);
+      void this.reloadDisplay(displayId, this.getWatchdogConfig().clearCacheOnReload);
     }
 
     return true;

@@ -49,7 +49,7 @@ All responses include standard CORS headers (`Access-Control-Allow-Origin: *`) a
 {
   "status": "ok",
   "app": "webpage-signage-runner",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "uptimeSeconds": 86400,
   "timestamp": "2026-08-25T22:00:00.000Z"
 }
@@ -67,14 +67,14 @@ All responses include standard CORS headers (`Access-Control-Allow-Origin: *`) a
 ```json
 {
   "name": "webpage-signage-runner",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "author": "Maximiliano Contartesi",
   "uptimeSeconds": 86400,
   "platform": "win32",
   "arch": "x64",
-  "nodeVersion": "22.10.0",
-  "electronVersion": "34.0.0",
-  "chromeVersion": "132.0.6834.83",
+  "nodeVersion": "24.22.0",
+  "electronVersion": "45.5.0",
+  "chromeVersion": "156.0.8078.48",
   "memoryUsageMb": {
     "rss": 142,
     "heapTotal": 65,

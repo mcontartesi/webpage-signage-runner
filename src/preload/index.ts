@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { IPC_CHANNELS, SignageConfig, SaveConfigRequest, RuntimeDisplayInfo, ActionResponse } from '../common/types';
+import { IPC_CHANNELS } from '../common/ipc';
+import type { SignageConfig, SaveConfigRequest, RuntimeDisplayInfo, ActionResponse } from '../common/types';
 
 export interface SignageAPI {
   getConfig: () => Promise<SignageConfig>;

@@ -1,4 +1,58 @@
 import { z } from 'zod';
+import pkg from '../../package.json';
+
+export const REDACTED_SECRET = '***REDACTED***';
+
+/**
+ * Validates HTTP/HTTPS target URLs (rejects javascript:, file:, data:, etc.).
+ */
+export const HttpUrlSchema = z.url({
+  protocol: /^https?$/,
+  error: 'Target must be a valid HTTP or HTTPS URL',
+});
+
+/**
+ * Validates optional fallback URLs (allows empty string, http:, https:, or file:).
+ */
+export const FallbackUrlSchema = z
+  .string()
+  .refine(
+    (val) => {
+      if (val === '') return true;
+      try {
+        const parsed = new URL(val);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'file:';
+      } catch {
+        return false;
+      }
+    },
+    { message: 'Fallback URL must be empty or a valid http:, https:, or file: URL' }
+  )
+  .optional();
+
+/**
+ * Validates HTTP header names and values to prevent CRLF header injection.
+ */
+export const HttpHeaderNameSchema = z
+  .string()
+  .regex(/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/, 'Invalid HTTP header name');
+
+export const HttpHeaderValueSchema = z
+  .string()
+  .regex(/^[^\r\n]*$/, 'HTTP header values cannot contain CR or LF characters');
+
+export const HttpHeadersSchema = z.record(HttpHeaderNameSchema, HttpHeaderValueSchema);
+
+/**
+ * Returns true if an HTTP header name is likely to carry credentials or secrets.
+ */
+export function isSensitiveHeaderName(name: string): boolean {
+  const normalized = name.trim();
+  return (
+    /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key)$/i.test(normalized) ||
+    /(auth|token|secret|key|pass)/i.test(normalized)
+  );
+}
 
 /**
  * Configuration schema for an individual display/screen.
@@ -9,15 +63,15 @@ export const DisplayConfigSchema = z.object({
   /** Friendly label for the monitor (e.g. "Samsung 55' Main Hall") */
   label: z.string().optional(),
   /** The target URL to display in kiosk mode */
-  url: z.string().url('Target must be a valid URL (http:// or https://)').default('https://www.youtube.com'),
+  url: HttpUrlSchema.default('https://www.youtube.com'),
   /** HTTP method for the initial/reloading request (GET, POST, PUT) */
   httpMethod: z.enum(['GET', 'POST', 'PUT']).default('GET'),
   /** Custom HTTP headers (e.g. Authorization: Bearer <token>, X-Api-Key, etc.) */
-  headers: z.record(z.string(), z.string()).optional(),
+  headers: HttpHeadersSchema.optional(),
   /** Raw request body string for POST/PUT requests (JSON, XML, or form-urlencoded) */
   requestBody: z.string().optional(),
   /** Fallback URL or local asset path if primary URL fails permanently */
-  fallbackUrl: z.string().optional(),
+  fallbackUrl: FallbackUrlSchema,
   /** Interval in minutes to clear cache and reload page to prevent memory leaks. 0 to disable. */
   reloadIntervalMinutes: z.number().min(0).default(60),
   /** Seconds to wait before retrying after a load failure */
@@ -35,12 +89,14 @@ export const DisplayConfigSchema = z.object({
   /** Whether this display is the primary operating system monitor */
   isPrimary: z.boolean().optional(),
   /** Physical screen coordinates and dimensions for resilient reboot matching */
-  bounds: z.object({
-    x: z.number(),
-    y: z.number(),
-    width: z.number(),
-    height: z.number(),
-  }).optional(),
+  bounds: z
+    .object({
+      x: z.number(),
+      y: z.number(),
+      width: z.number(),
+      height: z.number(),
+    })
+    .optional(),
   /** Whether this screen is actively managed */
   enabled: z.boolean().default(true),
 });
@@ -55,8 +111,8 @@ export const ApiConfigSchema = z.object({
   enabled: z.boolean().default(true),
   /** Port to listen on (e.g. 9191) */
   port: z.number().int().min(1024).max(65535).default(9191),
-  /** Host to bind (e.g. '0.0.0.0' for LAN access, '127.0.0.1' for local only) */
-  host: z.string().default('0.0.0.0'),
+  /** Host to bind (e.g. '127.0.0.1' for local only, '0.0.0.0' for LAN access) */
+  host: z.string().min(1).default('127.0.0.1'),
   /** Optional security token (Bearer token / X-API-Key). If empty, API is unauthenticated. */
   authToken: z.string().optional(),
   /** Enable CORS headers */
@@ -86,9 +142,9 @@ export type WatchdogConfig = z.infer<typeof WatchdogConfigSchema>;
  */
 export const SignageConfigSchema = z.object({
   $schema: z.string().optional(),
-  version: z.string().default('1.1.2'),
+  version: z.string().default(pkg.version),
   /** Default URL to assign when new displays are hotplugged or not configured */
-  defaultUrl: z.string().url().default('https://www.youtube.com'),
+  defaultUrl: HttpUrlSchema.default('https://www.youtube.com'),
   /** Global cursor hiding toggle */
   hideCursorGlobal: z.boolean().default(true),
   /** Global cache reload interval (minutes) */
@@ -103,7 +159,7 @@ export const SignageConfigSchema = z.object({
   api: ApiConfigSchema.default({
     enabled: true,
     port: 9191,
-    host: '0.0.0.0',
+    host: '127.0.0.1',
     cors: true,
   }),
   /** Watchdog settings */
@@ -118,6 +174,28 @@ export const SignageConfigSchema = z.object({
 });
 
 export type SignageConfig = z.infer<typeof SignageConfigSchema>;
+
+/**
+ * HTTP API payload schema for updating a display target URL.
+ */
+export const UpdateDisplayUrlRequestSchema = z.object({
+  url: HttpUrlSchema,
+  httpMethod: z.enum(['GET', 'POST', 'PUT']).default('GET'),
+  headers: HttpHeadersSchema.optional(),
+  requestBody: z.string().optional(),
+  persist: z.boolean().default(false),
+});
+
+export type UpdateDisplayUrlRequest = z.infer<typeof UpdateDisplayUrlRequestSchema>;
+
+/**
+ * HTTP API payload schema for reload endpoints.
+ */
+export const ReloadRequestSchema = z.object({
+  clearCache: z.boolean().default(true),
+});
+
+export type ReloadRequest = z.infer<typeof ReloadRequestSchema>;
 
 /**
  * Runtime display metadata received from Electron's screen API.
@@ -199,20 +277,4 @@ export interface SystemStatusResponse {
   }>;
 }
 
-/**
- * IPC Channel Constants.
- */
-export const IPC_CHANNELS = {
-  GET_CONFIG: 'signage:get-config',
-  SAVE_CONFIG: 'signage:save-config',
-  GET_DISPLAYS: 'signage:get-displays',
-  IDENTIFY_DISPLAYS: 'signage:identify-displays',
-  TEST_URL: 'signage:test-url',
-  OPEN_LOGS_FOLDER: 'signage:open-logs-folder',
-  RESTART_APP: 'signage:restart-app',
-  CLOSE_SETUP: 'signage:close-setup',
-  RETRY_DISPLAY: 'signage:retry-display',
-  RELOAD_DISPLAY: 'signage:reload-display',
-  RELOAD_ALL: 'signage:reload-all',
-  QUIT_APP: 'signage:quit-app',
-} as const;
+export { IPC_CHANNELS } from './ipc';

@@ -82,7 +82,7 @@ class SignageDemoApp {
     ];
 
     this.logs = [
-      { time: this.formatTime(), type: 'info', msg: '[App] Webpage Signage Runner v1.0.0 initialized' },
+      { time: this.formatTime(), type: 'info', msg: '[App] Webpage Signage Runner v1.2.0 initialized' },
       { time: this.formatTime(), type: 'info', msg: '[Power] powerSaveBlocker acquired (ID: 1) - Sleep suppressed' },
       { time: this.formatTime(), type: 'info', msg: '[ScreenManager] Enumerated 3 physical monitor(s)' },
       { time: this.formatTime(), type: 'info', msg: '[Server] Embedded REST API listening on http://0.0.0.0:9191' },
@@ -602,20 +602,20 @@ class SignageDemoApp {
         resData = {
           status: 'ok',
           app: 'webpage-signage-runner',
-          version: '1.0.0',
+          version: '1.2.0',
           uptimeSeconds: 86400,
           timestamp: new Date().toISOString(),
         };
       } else if (path === '/api/status') {
         resData = {
           name: 'webpage-signage-runner',
-          version: '1.0.0',
+          version: '1.2.0',
           author: 'Maximiliano Contartesi',
           uptimeSeconds: 86400,
           platform: 'win32',
           arch: 'x64',
-          nodeVersion: '22.10.0',
-          electronVersion: '44.0.0',
+          nodeVersion: '24.22.0',
+          electronVersion: '45.5.0',
           memoryUsageMb: { rss: 142, heapTotal: 68, heapUsed: 49 },
           powerSaveBlockerActive: true,
           displayCount: this.displays.length,
